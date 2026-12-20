@@ -193,6 +193,7 @@ begin
   if cfName in p.Has then e.SetAttribute('fo:font-family', W(p.FontName));
   if cfSize in p.Has then e.SetAttribute('fo:font-size', W(SizeStr(p.SizeHalfPt)));
   if cfColor in p.Has then e.SetAttribute('fo:color', W('#' + LowerCase(IntToHex(p.Color and $FFFFFF, 6))));
+  if (cfColor in p.Has) and (p.ColorSlot > 0) then e.SetAttribute('mkw:color-slot', W(IntToStr(p.ColorSlot)));
   if cfHighlight in p.Has then
     if p.Highlight <> 0 then e.SetAttribute('fo:background-color', W('#' + LowerCase(IntToHex(p.Highlight and $FFFFFF, 6))))
     else e.SetAttribute('fo:background-color', W('transparent'));
@@ -1338,7 +1339,11 @@ var
       else ParsePercent(v, pct);
     v := Attr(tp, 'fo:color');
     if (Length(v) = 7) and (v[1] = '#') and TryStrToDWord('$' + Copy(v, 2, 6), c) then
-    begin Include(Result.Has, cfColor); Result.Color := c; end;
+    begin
+      Include(Result.Has, cfColor);
+      Result.Color := c;
+      Result.ColorSlot := StrToIntDef(Attr(tp, 'mkw:color-slot'), 0);
+    end;
     v := Attr(tp, 'fo:background-color');
     if v = 'transparent' then begin Include(Result.Has, cfHighlight); Result.Highlight := 0; end
     else if (Length(v) = 7) and (v[1] = '#') and TryStrToDWord('$' + Copy(v, 2, 6), c) then

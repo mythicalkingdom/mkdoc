@@ -53,6 +53,8 @@ type
     SizeHalfPt: Integer;
     Flags: TFontFlags;      { for a flag field in Has: the flag is on when it is in Flags, off when not }
     Color: Cardinal;
+    ColorSlot: Integer;     { with cfColor: 0 = the colour is its own; 1..8 = it is that colour of the theme (slot + 1),
+                              and Color is kept equal to it (TRichDoc.ApplyThemeColors), so what draws reads Color only }
     Highlight: Cardinal;    { in Has with 0: no highlight (even if the style has one) }
   end;
 
@@ -331,6 +333,8 @@ type
       paragraphs, runs and the references between styles follow them. A style that is gone and not renamed is
       replaced in paragraphs by Normal (paragraph styles) or by no style (character styles). }
     procedure ApplyStyleSheet(const Sheet: TStyleDefArray; const Renames: TStyleRenames);
+    { the colours of a theme (eight, by slot): styles and text set to a theme colour (ColorSlot) take its colour. No undo. }
+    procedure ApplyThemeColors(const Colors: array of Cardinal);
     { make the styles match what the text looks like now ("update style from selection"), as one undoable step.
       - A selection inside the runs of one character style: that character style takes the formatting the selected runs
         have in common, and they lose it as direct formatting.
@@ -480,6 +484,8 @@ function EmptyFormat: TRunFormat;
 function PropsFont(const Name: string): TCharProps;
 function PropsSize(HalfPt: Integer): TCharProps;
 function PropsColor(Color: Cardinal): TCharProps;
+{ a colour of a theme (Slot 0..7); Color is its value in the theme now }
+function PropsThemeColor(Slot: Integer; Color: Cardinal): TCharProps;
 { the marker pen in Color ($RRGGBB); no highlight is Has = [cfHighlight] with 0, so PropsHighlight(0) takes a highlight away }
 function PropsHighlight(Color: Cardinal): TCharProps;
 function PropsFlag(f: TFontFlag; On: Boolean): TCharProps;
@@ -543,7 +549,7 @@ begin
   if a.Has <> b.Has then Exit;
   if (cfName in a.Has) and (a.FontName <> b.FontName) then Exit;
   if (cfSize in a.Has) and (a.SizeHalfPt <> b.SizeHalfPt) then Exit;
-  if (cfColor in a.Has) and (a.Color <> b.Color) then Exit;
+  if (cfColor in a.Has) and ((a.Color <> b.Color) or (a.ColorSlot <> b.ColorSlot)) then Exit;
   if (cfHighlight in a.Has) and (a.Highlight <> b.Highlight) then Exit;
   for f := Low(TFontFlag) to High(TFontFlag) do
     if (FlagFields[f] in a.Has) and ((f in a.Flags) <> (f in b.Flags)) then Exit;
@@ -696,6 +702,12 @@ begin
   if Color <> 0 then Result.Highlight := HighlightOn or (Color and $FFFFFF);
 end;
 
+function PropsThemeColor(Slot: Integer; Color: Cardinal): TCharProps;
+begin
+  Result := PropsColor(Color);
+  Result.ColorSlot := Slot + 1;
+end;
+
 function PropsColor(Color: Cardinal): TCharProps;
 begin
   Result := Default(TCharProps);
@@ -764,7 +776,7 @@ begin
   Result.Has := Result.Has - Drop;
   if cfName in over.Has then Result.FontName := over.FontName;
   if cfSize in over.Has then Result.SizeHalfPt := over.SizeHalfPt;
-  if cfColor in over.Has then Result.Color := over.Color;
+  if cfColor in over.Has then begin Result.Color := over.Color; Result.ColorSlot := over.ColorSlot; end;
   if cfHighlight in over.Has then Result.Highlight := over.Highlight;
   for f := Low(TFontFlag) to High(TFontFlag) do
     if FlagFields[f] in over.Has then
@@ -773,7 +785,7 @@ begin
   { keep the value fields of unset properties zero so that records compare and copy cleanly }
   if not (cfName in Result.Has) then Result.FontName := '';
   if not (cfSize in Result.Has) then Result.SizeHalfPt := 0;
-  if not (cfColor in Result.Has) then Result.Color := 0;
+  if not (cfColor in Result.Has) then begin Result.Color := 0; Result.ColorSlot := 0; end;
   if not (cfHighlight in Result.Has) then Result.Highlight := 0;
   for f := Low(TFontFlag) to High(TFontFlag) do
     if not (FlagFields[f] in Result.Has) then Exclude(Result.Flags, f);
@@ -1789,6 +1801,34 @@ begin
   r.Changed;
 end;
 
+procedure RecolorProps(var P: TCharProps; const Colors: array of Cardinal);
+begin
+  if (cfColor in P.Has) and (P.ColorSlot >= 1) and (P.ColorSlot - 1 <= High(Colors)) then P.Color := Colors[P.ColorSlot - 1];
+end;
+
+procedure RecolorParas(var Paras: TParaArray; const Colors: array of Cardinal);
+var
+  i, j: Integer;
+begin
+  for i := 0 to High(Paras) do
+    for j := 0 to High(Paras[i].Runs) do RecolorProps(Paras[i].Runs[j].Fmt.Props, Colors);
+end;
+
+procedure TRichDoc.ApplyThemeColors(const Colors: array of Cardinal);
+var
+  r: TRichDoc;
+  i, k: Integer;
+begin
+  r := Root;
+  for i := 0 to High(r.FStyles) do RecolorProps(r.FStyles[i].Char, Colors);
+  RecolorParas(r.FParas, Colors);
+  if r.FHeader <> nil then RecolorParas(r.FHeader.FParas, Colors);
+  if r.FFooter <> nil then RecolorParas(r.FFooter.FParas, Colors);
+  for k := 0 to 3 do
+    if r.FExtra[k] <> nil then RecolorParas(r.FExtra[k].FParas, Colors);
+  r.Changed;
+end;
+
 { the character properties that every one of the given runs sets, to the same value }
 function UniformProps(const Runs: TRunArray; const Idx: array of Integer): TCharProps;
 var
@@ -1811,7 +1851,7 @@ begin
       case f of
         cfName: ok := Runs[Idx[k]].Fmt.Props.FontName = first.FontName;
         cfSize: ok := Runs[Idx[k]].Fmt.Props.SizeHalfPt = first.SizeHalfPt;
-        cfColor: ok := Runs[Idx[k]].Fmt.Props.Color = first.Color;
+        cfColor: ok := (Runs[Idx[k]].Fmt.Props.Color = first.Color) and (Runs[Idx[k]].Fmt.Props.ColorSlot = first.ColorSlot);
         cfHighlight: ok := Runs[Idx[k]].Fmt.Props.Highlight = first.Highlight;
       else
         for fl := Low(TFontFlag) to High(TFontFlag) do
@@ -1825,7 +1865,7 @@ begin
       case f of
         cfName: Result.FontName := first.FontName;
         cfSize: Result.SizeHalfPt := first.SizeHalfPt;
-        cfColor: Result.Color := first.Color;
+        cfColor: begin Result.Color := first.Color; Result.ColorSlot := first.ColorSlot; end;
         cfHighlight: Result.Highlight := first.Highlight;
       else
         for fl := Low(TFontFlag) to High(TFontFlag) do
