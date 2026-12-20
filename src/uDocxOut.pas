@@ -494,8 +494,13 @@ begin
   end;
   if R.Fmt.Field <> fkNone then
   begin
-    if R.Fmt.Field = fkPage then t := ' PAGE ' else t := ' NUMPAGES ';
-    o.Add('<w:fldSimple w:instr="' + t + '"><w:r>' + rp + '<w:t>1</w:t></w:r></w:fldSimple>');
+    case R.Fmt.Field of
+      fkPage: t := ' PAGE ';
+      fkDate: t := ' DATE \@ &quot;d MMMM yyyy&quot; ';
+    else t := ' NUMPAGES ';
+    end;
+    if R.Fmt.Field = fkDate then u := FormatDateTime('d mmmm yyyy', Date) else u := '1';
+    o.Add('<w:fldSimple w:instr="' + t + '"><w:r>' + rp + '<w:t>' + u + '</w:t></w:r></w:fldSimple>');
     Exit;
   end;
   u := R.Text;

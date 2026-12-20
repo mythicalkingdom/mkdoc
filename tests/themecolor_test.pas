@@ -1,7 +1,7 @@
 program themecolor_test;
 {$mode objfpc}{$H+}
 { a text colour that is a colour of a theme: ApplyThemeColors, merging, undo-free recolour, and the ODT file }
-uses {$IFDEF UNIX}cwstring,{$ENDIF} SysUtils, Classes, uRich, uOdt;
+uses {$IFDEF UNIX}cwstring,{$ENDIF} SysUtils, Classes, uRich, uOdt, uDocx, uDocxOut;
 
 var
   fails: Integer = 0;
@@ -29,6 +29,20 @@ begin
   s.Char := PropsThemeColor(2, Old[2]);
   Result.DefineStyle(s);
   Result.SetParaStyle(0, 0, 'Tinted');
+end;
+
+function HasField(D: TRichDoc; K: TFieldKind): Boolean;
+var
+  p: TPara;
+  j, i: Integer;
+begin
+  Result := False;
+  for i := 0 to D.ParaCount - 1 do
+  begin
+    p := D.ParaAt(i);
+    for j := 0 to High(p.Runs) do
+      if p.Runs[j].Fmt.Field = K then Result := True;
+  end;
 end;
 
 var
@@ -65,6 +79,23 @@ begin
     d.Free;
     e.Free;
     DeleteFile(tmp);
+  end;
+  { the date field }
+  d := TRichDoc.Create;
+  e := TRichDoc.Create;
+  try
+    d.SetPlainText('Date: ');
+    d.InsertField(DocPos(0, 6), fkDate, EmptyFormat);
+    d.InsertField(DocPos(0, 7), fkPage, EmptyFormat);
+    Check(HasField(d, fkDate), 'a date field');
+    tmp := GetTempDir + 'datefield_test.odt';
+    SaveOdt(d, tmp);
+    LoadOdt(e, tmp);
+    Check(HasField(e, fkDate) and HasField(e, fkPage), 'date and page number fields survive the ODT file');
+    DeleteFile(tmp);
+  finally
+    d.Free;
+    e.Free;
   end;
   if fails = 0 then WriteLn('all theme colour tests passed') else begin WriteLn(fails, ' FAILED'); Halt(1); end;
 end.

@@ -846,10 +846,20 @@ var
         end
         else if R.Fmt.Field <> fkNone then
         begin
-          if R.Fmt.Field = fkPage then ftag := 'text:page-number' else ftag := 'text:page-count';
+          case R.Fmt.Field of
+            fkPage: ftag := 'text:page-number';
+            fkDate: ftag := 'text:date';
+          else ftag := 'text:page-count';
+          end;
           fe := NewEl(cd, target, ftag);
           if R.Fmt.Field = fkPage then fe.SetAttribute('text:select-page', 'current');
-          fe.AppendChild(cd.CreateTextNode('1'));
+          if R.Fmt.Field = fkDate then
+          begin
+            fe.SetAttribute('text:date-value', FormatDateTime('yyyy"-"mm"-"dd', Date));
+            fe.SetAttribute('text:fixed', 'false');
+            fe.AppendChild(cd.CreateTextNode(W(FormatDateTime('d mmmm yyyy', Date))));
+          end
+          else fe.AppendChild(cd.CreateTextNode('1'));
           prevSpace := False;
         end
         else AddText(cd, target, R.Text, prevSpace);
@@ -1968,10 +1978,12 @@ var
                 Emit(UnicodeString(StringOfChar(' ', cnt)), f);
                 prevSpace := False;
               end
-              else if (tag = 'text:page-number') or (tag = 'text:page-count') then
+              else if (tag = 'text:page-number') or (tag = 'text:page-count') or (tag = 'text:date') then
               begin
                 ff := f;
-                if tag = 'text:page-number' then ff.Field := fkPage else ff.Field := fkPages;
+                if tag = 'text:page-number' then ff.Field := fkPage
+                else if tag = 'text:date' then ff.Field := fkDate
+                else ff.Field := fkPages;
                 Emit(UnicodeString(FieldChar), ff);
                 prevSpace := False;
               end

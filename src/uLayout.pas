@@ -149,6 +149,7 @@ type
     { the space before and after paragraphs is multiplied by this (1 = as the style says); a text that is shrunk to fit a
       frame shrinks its spacing with it }
     SpaceScale: Double;
+    FieldDate: TDateTime;         { what the date field shows; 0 = today }
     PageNo, PageTotal: Integer;   { what the page number and page count fields show; 0 shows the placeholder }
     constructor Create(ADoc: TRichDoc; AMeasure: TTextMeasurer);
     procedure Run;
@@ -833,6 +834,11 @@ end;
 
 function TLayout.FieldText(k: TFieldKind): UnicodeString;
 begin
+  if k = fkDate then
+  begin
+    if FieldDate = 0 then Exit(UnicodeString(FormatDateTime('d mmmm yyyy', Date)));
+    Exit(UnicodeString(FormatDateTime('d mmmm yyyy', FieldDate)));
+  end;
   if PageNo <= 0 then Exit(UnicodeString(FieldChar));
   case k of
     fkPage: Result := UnicodeString(IntToStr(PageNo));

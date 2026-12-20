@@ -170,8 +170,8 @@ type
   TStyleRenames = array of TStyleRename;
 
   { a field is one placeholder character in the text that shows a value computed at layout time: the page number
-    or the page count, in headers and footers }
-  TFieldKind = (fkNone, fkPage, fkPages, fkNote);
+    or the page count, in headers and footers; the date (today) of the layout }
+  TFieldKind = (fkNone, fkPage, fkPages, fkNote, fkDate);
 
   { how a picture sits: in the line like a letter, or floating to the left or right with the text of its paragraph wrapped
     around it (it is anchored at the top of that paragraph, the way CSS float works) }

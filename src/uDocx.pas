@@ -1066,7 +1066,8 @@ begin
       fl := Default(TFld);
       fl.InResult := True;
       if SameText(Copy(instr, 1, 4), 'PAGE') then fl.Kind := fkPage
-      else if SameText(Copy(instr, 1, 8), 'NUMPAGES') then fl.Kind := fkPages;
+      else if SameText(Copy(instr, 1, 8), 'NUMPAGES') then fl.Kind := fkPages
+      else if SameText(Copy(instr, 1, 4), 'DATE') then fl.Kind := fkDate;
       if fl.Kind <> fkNone then
       begin
         SetLength(Par.Spans, Length(Par.Spans) + 1);
