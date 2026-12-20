@@ -20,7 +20,7 @@ begin
   d := TRichDoc.Create;
   d.DefineSampleStyles;
   Check(DescribeHelper(cmd, info, err), 'describe: ' + err);
-  Check((info.Name = 'Fake Verses') and (Length(info.Actions) = 3) and info.Actions[0].CanEdit and (info.Actions[0].Key = 'Ctrl+Alt+V') and (info.Actions[0].Menu = 'Insert'), 'the actions are read');
+  Check((info.Name = 'Fake Verses') and (Length(info.Actions) = 4) and info.Actions[0].CanEdit and (info.Actions[0].Key = 'Ctrl+Alt+V') and (info.Actions[0].Menu = 'Insert'), 'the actions are read');
   Check(not DescribeHelper('/nonexistent/helper', info2, err) and (err <> ''), 'a missing helper is an error, not a crash');
 
   Check(RunHelper(d, info, 'insert-verse', 'new', '', '', nil, res), 'run: ' + res.Error);
@@ -59,6 +59,17 @@ begin
   e.Free;
 
   Check(not RunHelper(d, info, 'fail', 'new', '', '', nil, res) and (res.Error = 'module not found'), 'a failing helper reports its message');
+  HelperProgram := 'mkpresent';
+  HelperSlideInfo := '{"index":2,"layouts":["Scripture","Lyrics"]}';
+  Check(RunHelper(d, info, 'slides', 'new', '', '', nil, res), 'slides: ' + res.Error);
+  Check(res.Notice = 'asked by mkpresent', 'the request says which program asks');
+  Check((Length(res.Paras) = 0) and (Length(res.Slides) = 2), 'two slides');
+  Check((res.Slides[0].Layout = 'Scripture') and (Length(res.Slides[0].Places) = 2) and (res.Slides[0].Places[0].Kind = 'body'), 'layout and placeholders');
+  Check((res.Slides[0].Places[0].Paras[0].StyleName = 'Bible Quote') and (Length(res.Slides[0].Notes) = 1) and (res.Slides[0].Notes[0].Source <> ''), 'text, style, notes and source');
+  Check(res.Slides[1].Layout = 'Lyrics', 'the second slide');
+  HelperProgram := '';
+  HelperSlideInfo := '';
+  Check(RunHelper(d, info, 'slides', 'new', '', '', nil, res) and (res.Notice = 'asked by other'), 'without it a helper is asked as before');
   Check(RunHelper(d, info, 'cancel', 'new', '', '', nil, res) and res.Cancelled, 'cancel is not an error');
 
   cmds := TStringList.Create;

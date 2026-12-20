@@ -26,10 +26,23 @@ type
     Actions: array of THelperAction;
   end;
 
+  { a slide a helper asked for (programs with slides only; the reply member "slides"): its layout, the text of each
+    placeholder, and notes. Source is set on each paragraph. }
+  THelperPlace = record
+    Kind: string;                   { 'title', 'body' ... }
+    Paras: TParaArray;
+  end;
+  THelperSlide = record
+    Layout: string;
+    Places: array of THelperPlace;
+    Notes: TParaArray;
+  end;
+
   THelperResult = record
     Ok, Cancelled: Boolean;
     Error, Notice: string;          { Notice: text to show the user, e.g. about the licence of what was inserted }
     Paras: TParaArray;              { Source is already set on each }
+    Slides: array of THelperSlide;  { only when the helper answered with "slides" }
   end;
 
   TWaitProc = procedure of object;
@@ -39,6 +52,12 @@ type
 procedure ReadHelperConfig(const FileName: string; Commands, Keys: TStrings);
 procedure WriteHelperConfig(const FileName: string; Commands, Keys: TStrings);
 function DescribeHelper(const Command: string; out Info: THelperInfo; out Err: string): Boolean;
+var
+  { A program that is not a word processor says so: the request then has "program" (and, when HelperSlideInfo is a JSON
+    object, "slide" with it). Both are additive: a helper that does not know them works as before. }
+  HelperProgram: string = '';
+  HelperSlideInfo: string = '';
+
 { Mode: 'new' or 'edit'; Selection: plain text of the selection; Source: the Source of the paragraph being edited ('' for new) }
 function RunHelper(Doc: TRichDoc; const Info: THelperInfo; const ActionId, Mode, Selection, Source: string;
   Wait: TWaitProc; out Res: THelperResult): Boolean;
@@ -322,17 +341,53 @@ begin
   end;
 end;
 
+{ the paragraphs of a reply array ("paragraphs", or the text of a placeholder of a slide); Source is what each keeps }
+function ParseParas(Doc: TRichDoc; arr: TJSONArray; const Stored: RawByteString): TParaArray;
+var
+  i, j, idx: Integer;
+  po, ro: TJSONObject;
+  runs: TJSONArray;
+  P: TPara;
+begin
+  Result := nil;
+  for i := 0 to arr.Count - 1 do
+  begin
+    if not (arr[i] is TJSONObject) then Continue;
+    po := TJSONObject(arr[i]);
+    P := Default(TPara);
+    P.StyleName := 'Normal';
+    if (po.Get('style', '') <> '') and Doc.FindStyle(po.Get('style', ''), idx) and (Doc.StyleAt(idx).Kind = skParagraph) then
+      P.StyleName := Doc.StyleAt(idx).Name;
+    runs := po.Find('runs', jtArray) as TJSONArray;
+    if runs <> nil then
+      for j := 0 to runs.Count - 1 do
+        if runs[j] is TJSONObject then
+        begin
+          ro := TJSONObject(runs[j]);
+          AddReplyRun(Doc, P, ro);
+        end;
+    if (Length(P.Runs) = 0) and (JStr(po, 'text') <> '') then
+    begin
+      SetLength(P.Runs, 1);
+      P.Runs[0].Text := UTF8Decode(JStr(po, 'text'));
+      P.Runs[0].Fmt := EmptyFormat;
+    end;
+    P.Source := Stored;
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := P;
+  end;
+end;
+
 function RunHelper(Doc: TRichDoc; const Info: THelperInfo; const ActionId, Mode, Selection, Source: string;
   Wait: TWaitProc; out Res: THelperResult): Boolean;
 var
-  req, o, po, ro, src: TJSONObject;
+  req, o, po, src, so: TJSONObject;
   styles, ps, cs: TJSONArray;
-  arr, runs: TJSONArray;
+  arr: TJSONArray;
   d: TJSONData;
-  i, j, idx: Integer;
+  i, j: Integer;
   outp, stored: RawByteString;
   err, h, a, data: string;
-  P: TPara;
 begin
   Result := False;
   Res := Default(THelperResult);
@@ -344,6 +399,8 @@ begin
     req.Add('action', ActionId);
     req.Add('mode', Mode);
     req.Add('selection', Selection);
+    if HelperProgram <> '' then req.Add('program', HelperProgram);
+    if HelperSlideInfo <> '' then req.Add('slide', GetJSON(HelperSlideInfo));
     if (Mode = 'edit') and ParseSource(Source, h, a, data) and (data <> '') then req.Add('data', GetJSON(data));
     ps := TJSONArray.Create;
     cs := TJSONArray.Create;
@@ -382,35 +439,34 @@ begin
       src.Free;
     end;
     arr := o.Find('paragraphs', jtArray) as TJSONArray;
-    if (arr = nil) or (arr.Count = 0) then begin Res.Error := 'the helper gave no text'; Exit; end;
-    for i := 0 to arr.Count - 1 do
-    begin
-      if not (arr[i] is TJSONObject) then Continue;
-      po := TJSONObject(arr[i]);
-      P := Default(TPara);
-      P.StyleName := 'Normal';
-      if (po.Get('style', '') <> '') and Doc.FindStyle(po.Get('style', ''), idx) and (Doc.StyleAt(idx).Kind = skParagraph) then
-        P.StyleName := Doc.StyleAt(idx).Name;
-      runs := po.Find('runs', jtArray) as TJSONArray;
-      if runs <> nil then
-        for j := 0 to runs.Count - 1 do
-          if runs[j] is TJSONObject then
+    if arr <> nil then Res.Paras := ParseParas(Doc, arr, stored);
+    arr := o.Find('slides', jtArray) as TJSONArray;
+    if arr <> nil then
+      for i := 0 to arr.Count - 1 do
+        if arr[i] is TJSONObject then
+        begin
+          so := TJSONObject(arr[i]);
+          SetLength(Res.Slides, Length(Res.Slides) + 1);
+          with Res.Slides[High(Res.Slides)] do
           begin
-            ro := TJSONObject(runs[j]);
-            AddReplyRun(Doc, P, ro);
+            Layout := JStr(so, 'layout');
+            po := so.Find('placeholders', jtObject) as TJSONObject;
+            if po <> nil then
+              for j := 0 to po.Count - 1 do
+                if po.Items[j] is TJSONArray then
+                begin
+                  SetLength(Places, Length(Places) + 1);
+                  Places[High(Places)].Kind := po.Names[j];
+                  Places[High(Places)].Paras := ParseParas(Doc, TJSONArray(po.Items[j]), stored);
+                  Doc.ArrangeParts(Places[High(Places)].Paras);
+                end;
+            ps := so.Find('notes', jtArray) as TJSONArray;
+            if ps <> nil then Notes := ParseParas(Doc, ps, stored);
           end;
-      if (Length(P.Runs) = 0) and (JStr(po, 'text') <> '') then
-      begin
-        SetLength(P.Runs, 1);
-        P.Runs[0].Text := UTF8Decode(JStr(po, 'text'));
-        P.Runs[0].Fmt := EmptyFormat;
-      end;
-      P.Source := stored;
-      SetLength(Res.Paras, Length(Res.Paras) + 1);
-      Res.Paras[High(Res.Paras)] := P;
-    end;
-    Doc.ArrangeParts(Res.Paras);
-    Res.Ok := Length(Res.Paras) > 0;
+        end;
+    if (Length(Res.Paras) = 0) and (Length(Res.Slides) = 0) then begin Res.Error := 'the helper gave no text'; Exit; end;
+    if Length(Res.Paras) > 0 then Doc.ArrangeParts(Res.Paras);
+    Res.Ok := (Length(Res.Paras) > 0) or (Length(Res.Slides) > 0);
     if not Res.Ok then Res.Error := 'the helper gave no text';
     Result := Res.Ok;
   finally
