@@ -112,6 +112,7 @@ type
     FCount: array[0..MaxListLevel] of Integer;      { list numbering: items so far at each level }
     FKind: array[0..MaxListLevel] of TListKind;     { and what kind of list they are in }
     FPrev: array[0..MaxListLevel] of Integer;       { the count a list at that level ended with: a later list can go on from it }
+    function SpacePx(Tw: Integer): Integer;
     function NoteNo(Para, Offset: Integer): Integer;
     function PageBottom: Integer;
     procedure BuildNotes;
@@ -145,6 +146,9 @@ type
     { Flat: lay the document out as one tall strip as wide as the text area of the page, without margins; used for
       headers and footers and for editing them }
     Flat: Boolean;
+    { the space before and after paragraphs is multiplied by this (1 = as the style says); a text that is shrunk to fit a
+      frame shrinks its spacing with it }
+    SpaceScale: Double;
     PageNo, PageTotal: Integer;   { what the page number and page count fields show; 0 shows the placeholder }
     constructor Create(ADoc: TRichDoc; AMeasure: TTextMeasurer);
     procedure Run;
@@ -181,9 +185,16 @@ begin
   Result := Round(tw / 15);
 end;
 
+function TLayout.SpacePx(Tw: Integer): Integer;
+begin
+  Result := TwipsToPx(Tw);
+  if SpaceScale <> 1.0 then Result := Round(Result * SpaceScale);
+end;
+
 constructor TLayout.Create(ADoc: TRichDoc; AMeasure: TTextMeasurer);
 begin
   inherited Create;
+  SpaceScale := 1.0;
   FDoc := ADoc;
   FMeasure := AMeasure;
 end;
@@ -616,7 +627,7 @@ begin
   if FCarry.Active and floatOk and (FCarry.Page = Slot) and WrapEligible(i) and not HasFloatRun(i) then
   begin
     { still beside a picture of an earlier paragraph: the first lines make room for it }
-    k := FCurY + TwipsToPx(st.SpaceBefore);
+    k := FCurY + SpacePx(st.SpaceBefore);
     if FCarry.Bottom > k then
     begin
       flSide := FCarry.Side;
@@ -911,7 +922,7 @@ begin
       k2 := 0;
       zh := 0;
       while (k2 < Length(pl)) and (zh < FCarryRem) do begin Inc(zh, pl[k2].H); Inc(k2); end;
-      if FCurY + TwipsToPx(FDoc.ParaStyle(i).SpaceBefore) + zh > PageH - MarginB then
+      if FCurY + SpacePx(FDoc.ParaStyle(i).SpaceBefore) + zh > PageH - MarginB then
       begin
         FCarry.Active := False;
         LayoutPara(i, pl);
@@ -1251,7 +1262,7 @@ begin
   bottom := PageBottom;
   if st.BreakBefore and FHasContent then NewPageForced
   else if st.ColBreak and FHasContent then NewPage;
-  Inc(FCurY, TwipsToPx(st.SpaceBefore));
+  Inc(FCurY, SpacePx(st.SpaceBefore));
   { the lines beside a floating picture stay on one page with it }
   zn := 0;
   if FFloat.Active then
@@ -1332,7 +1343,7 @@ begin
     Inc(idx, f);
     if idx < n then NewPage;
   end;
-  Inc(FCurY, TwipsToPx(st.SpaceAfter));
+  Inc(FCurY, SpacePx(st.SpaceAfter));
   if FFloat.Active then
   begin
     FCarry.Active := True;
@@ -1525,7 +1536,7 @@ begin
       begin
         st := FDoc.ParaStyle(k);
         LayoutPara(k, pl);
-        Inc(y, TwipsToPx(st.SpaceBefore));
+        Inc(y, SpacePx(st.SpaceBefore));
         for q := 0 to High(pl) do
         begin
           pl[q].Y := y;
@@ -1533,7 +1544,7 @@ begin
           SetLength(cells[r][c], Length(cells[r][c]) + 1);
           cells[r][c][High(cells[r][c])] := pl[q];
         end;
-        Inc(y, TwipsToPx(st.SpaceAfter));
+        Inc(y, SpacePx(st.SpaceAfter));
         Inc(k);
       end;
       if y + 2 * pad > rowH[r] then rowH[r] := y + 2 * pad;
