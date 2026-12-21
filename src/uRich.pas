@@ -1360,6 +1360,10 @@ begin
   s.Char.Has := [cfColor]; s.Char.Color := $9F3F1F;
   DefineStyle(s);
   s := Default(TStyleDef);
+  s.Name := 'Verse Number'; s.Kind := skCharacter; s.Role := 'verse-number';       { the helper sends the number of a verse in this style }
+  s.Char.Has := [cfSuper, cfColor]; s.Char.Flags := [ffSuper]; s.Char.Color := $6B6B6B;
+  DefineStyle(s);
+  s := Default(TStyleDef);
   s.Name := 'Pronunciation'; s.Kind := skCharacter; s.Role := 'pronunciation';
   s.Char.Has := [cfColor]; s.Char.Color := $6B6B6B;
   DefineStyle(s);

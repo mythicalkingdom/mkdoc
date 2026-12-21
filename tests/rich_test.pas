@@ -457,6 +457,7 @@ begin
   d.Clear;
   d.DefineSampleStyles;
   Check(d.FindStyle('Bible Quote', i) and (Length(d.StyleAt(i).Parts) = 1) and d.StyleAt(i).Parts[0].Required, 'Bible Quote has a required Reference part');
+  Check(d.FindStyle('Verse Number', i) and (d.StyleAt(i).Kind = skCharacter) and (d.StyleAt(i).Role = 'verse-number') and (ffSuper in d.StyleAt(i).Char.Flags), 'the sample styles have a Verse Number character style (superscript)');
   Check(d.FindStyle('Dictionary Entry', i) and (Length(d.StyleAt(i).Parts) = 4) and (d.StyleAt(i).Parts[1].CharStyle = 'Strong''s Number') and not d.StyleAt(i).Parts[1].Required, 'Dictionary Entry has four parts, the Strong''s number among them');
   Check(d.StyleRole('Bible Reference') = 'bible-reference', 'roles of the part styles');
   d.SetPlainText('serendipity noun'#10'a quote');
