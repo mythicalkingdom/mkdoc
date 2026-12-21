@@ -18,6 +18,11 @@ type
 { write Doc to FileName as PDF }
 procedure ExportPdf(Doc: TRichDoc; const FileName: string);
 
+{ a jump inside a file written by another exporter: give a link the address GotoPlaceholder('page:y') (page 0-based, y in points
+  from the page bottom), and run PatchGotos over the finished file (a stream) to turn those into /GoTo actions }
+function GotoPlaceholder(const Dest: string): string;
+procedure PatchGotos(ms: TMemoryStream);
+
 type
   { the document laid out with the fonts a PDF would use, for drawing it some other way (printing straight to a Windows
     printer): the pages are the same as in the PDF }
