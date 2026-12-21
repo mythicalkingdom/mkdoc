@@ -459,13 +459,14 @@ begin
                   Places[High(Places)].Kind := po.Names[j];
                   Places[High(Places)].Paras := ParseParas(Doc, TJSONArray(po.Items[j]), stored);
                   Doc.ArrangeParts(Places[High(Places)].Paras);
+                  Doc.WrapStyledRuns(Places[High(Places)].Paras);
                 end;
             ps := so.Find('notes', jtArray) as TJSONArray;
             if ps <> nil then Notes := ParseParas(Doc, ps, stored);
           end;
         end;
     if (Length(Res.Paras) = 0) and (Length(Res.Slides) = 0) then begin Res.Error := 'the helper gave no text'; Exit; end;
-    if Length(Res.Paras) > 0 then Doc.ArrangeParts(Res.Paras);
+    if Length(Res.Paras) > 0 then begin Doc.ArrangeParts(Res.Paras); Doc.WrapStyledRuns(Res.Paras); end;
     Res.Ok := (Length(Res.Paras) > 0) or (Length(Res.Slides) > 0);
     if not Res.Ok then Res.Error := 'the helper gave no text';
     Result := Res.Ok;

@@ -44,6 +44,18 @@ begin
   d.DefineStyle(sdef);
   Check(RunHelper(d, info, 'insert-verse', 'new', '', '', nil, res), 'run once more');
 
+  { text before and after a character style: the brackets round the reference }
+  d.FindStyle('Bible Reference', k);
+  sdef := d.StyleAt(k);
+  sdef.TextBefore := '(';
+  sdef.TextAfter := ')';
+  d.DefineStyle(sdef);
+  Check(RunHelper(d, info, 'insert-verse', 'new', '', '', nil, res), 'run with brackets');
+  Check(res.Paras[0].Runs[3].Text = '(Matthew 6:33 KJV)', 'the style puts its text round the run: ' + res.Paras[0].Runs[3].Text);
+  Check(res.Paras[0].Runs[0].Text = 'But seek ye first ', 'other runs are left alone');
+  d.WrapStyledRuns(res.Paras);
+  Check(res.Paras[0].Runs[3].Text = '(Matthew 6:33 KJV)', 'a run that has them already does not get them twice');
+
   { put the paragraphs in a document, save and load, and edit them again }
   d.SetPlainText('before'#10'after');
   d.ReplaceBlock(1, 0, res.Paras);
@@ -53,6 +65,7 @@ begin
   e := TRichDoc.Create;
   LoadOdt(e, fn);
   DeleteFile(fn);
+  Check(e.StyleTextAround('Bible Reference', h, a) and (h = '(') and (a = ')'), 'the text before and after is in the odt file');
   SourceRange(e, 2, f, l);
   Check((f = 1) and (l = 2), 'the passage is the paragraphs with the same source');
   Check(RunHelper(e, info, 'insert-verse', 'edit', '', e.ParaSource(1), nil, res) and (Pos('Edited 1:1', res.Paras[0].Source) > 0), 'edit mode hands the stored data back');

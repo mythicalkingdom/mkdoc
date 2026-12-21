@@ -161,6 +161,9 @@ type
     BodyIndex: Integer;
     BodySeparator: string;
     Extra: array of TExtra;
+    { character styles: text that is put before and after a run in this style when it arrives from a helper program (the
+      brackets round a verse number); it becomes ordinary text of the run. Inherited from the base style when empty. }
+    TextBefore, TextAfter: string;
   end;
 
   TStyleDefArray = array of TStyleDef;
@@ -354,6 +357,10 @@ type
     function StyleIsA(const Name, Ancestor: string): Boolean;   { Name is Ancestor or based on it }
     { puts the parts of paragraphs that come from a helper where their styles say (start or end, with the separator) }
     procedure ArrangeParts(var Paras: TParaArray);
+    { puts the TextBefore and TextAfter of the character styles round the runs of paragraphs that come from a helper (a run
+      that already has them is left as it is) }
+    procedure WrapStyledRuns(var Paras: TParaArray);
+    function StyleTextAround(const Name: string; out Before, After: string): Boolean;   { own or inherited; False when neither is set }
     function StyleParts(const Name: string): TStylePartArray;   { own parts, else those of the nearest base }
     function ParaMissingParts(i: Integer): TNameList;           { required parts the paragraph does not have }
     procedure ClearStyles;                                      { no styles at all, for loading a file }
@@ -1498,6 +1505,40 @@ begin
   Chain(Name, skParagraph, idx, n);
   for k := n - 1 downto 0 do
     if Length(Root.FStyles[idx[k]].Parts) > 0 then Exit(Root.FStyles[idx[k]].Parts);
+end;
+
+function TRichDoc.StyleTextAround(const Name: string; out Before, After: string): Boolean;
+var
+  ix: array[0..MaxChain - 1] of Integer;
+  n, k: Integer;
+begin
+  Before := ''; After := '';
+  if Name <> '' then
+  begin
+    Chain(Name, skCharacter, ix, n);
+    for k := n - 1 downto 0 do
+    begin
+      if (Before = '') and (Root.FStyles[ix[k]].TextBefore <> '') then Before := Root.FStyles[ix[k]].TextBefore;
+      if (After = '') and (Root.FStyles[ix[k]].TextAfter <> '') then After := Root.FStyles[ix[k]].TextAfter;
+    end;
+  end;
+  Result := (Before <> '') or (After <> '');
+end;
+
+procedure TRichDoc.WrapStyledRuns(var Paras: TParaArray);
+var
+  i, j: Integer;
+  b, a, t: string;
+begin
+  for i := 0 to High(Paras) do
+    for j := 0 to High(Paras[i].Runs) do
+      if (Paras[i].Runs[j].Fmt.Style <> '') and (Paras[i].Runs[j].Fmt.Field = fkNone) and StyleTextAround(Paras[i].Runs[j].Fmt.Style, b, a) then
+      begin
+        t := Paras[i].Runs[j].Text;
+        if (b <> '') and (Copy(t, 1, Length(b)) <> b) then t := b + t;
+        if (a <> '') and (Copy(t, Length(t) - Length(a) + 1, Length(a)) <> a) then t := t + a;
+        Paras[i].Runs[j].Text := t;
+      end;
 end;
 
 procedure TRichDoc.ArrangeParts(var Paras: TParaArray);

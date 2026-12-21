@@ -31,6 +31,7 @@ type
 
 var
   sd: TStyleDef;
+  bef, aft: string;
   qs: TParaArray;
   changes: Integer;
   counter: TCounter;
@@ -438,6 +439,19 @@ begin
   Check(cfStrike in d.StyleAt(i).Char.Has, 'the character style took the strikethrough');
   d.FindStyle('Bible Quote', i);
   Check(ParaPropsEqual(d.StyleAt(i).Para, quoteParas), 'and the paragraph style was not touched');
+
+  { ---- text before and after a character style, own or inherited ---- }
+  d.Clear;
+  d.DefineSampleStyles;
+  sd := Default(TStyleDef);
+  sd.Name := 'Bracketed'; sd.Kind := skCharacter; sd.TextBefore := '['; sd.TextAfter := '] ';
+  d.DefineStyle(sd);
+  sd := Default(TStyleDef);
+  sd.Name := 'Bracketed Sub'; sd.Kind := skCharacter; sd.BasedOn := 'Bracketed'; sd.TextAfter := '}';
+  d.DefineStyle(sd);
+  Check(d.StyleTextAround('Bracketed', bef, aft) and (bef = '[') and (aft = '] '), 'own text before and after');
+  Check(d.StyleTextAround('Bracketed Sub', bef, aft) and (bef = '[') and (aft = '}'), 'the base gives what the style leaves empty');
+  Check(not d.StyleTextAround('Emphasis', bef, aft) and not d.StyleTextAround('', bef, aft), 'a style without them');
 
   { ---- does a style say what the font is? ---- }
   d.Clear;

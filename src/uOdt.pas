@@ -448,6 +448,8 @@ begin
   if d.Kind = skParagraph then e.SetAttribute('style:class', 'text');
   if d.OutlineLevel > 0 then e.SetAttribute('style:default-outline-level', W(IntToStr(d.OutlineLevel)));
   if d.Role <> '' then e.SetAttribute('mkw:role', W(d.Role));
+  if d.TextBefore <> '' then e.SetAttribute('mkw:text-before', W(d.TextBefore));
+  if d.TextAfter <> '' then e.SetAttribute('mkw:text-after', W(d.TextAfter));
   if d.Kind = skParagraph then begin WriteListRef(e, d.Para); WriteParaProps(doc, e, d.Para); end;
   WriteCharProps(doc, e, d.Char);
   if Length(d.Parts) > 0 then
@@ -1193,6 +1195,7 @@ type
     Arrange: Boolean;
     BodyIndex: Integer;
     BodySeparator: string;
+    TextBefore, TextAfter: string;
     Extra: array of TExtra;
     Auto: Boolean;
   end;
@@ -1641,6 +1644,8 @@ var
     info.Next := Attr(el, 'style:next-style-name');
     info.Outline := StrToIntDef(Attr(el, 'style:default-outline-level'), 0);
     info.Role := Attr(el, 'mkw:role');
+    info.TextBefore := Attr(el, 'mkw:text-before');
+    info.TextAfter := Attr(el, 'mkw:text-after');
     info.Char := ReadChar(ChildEl(el, 'style:text-properties'), info.SizePct);
     info.Para := ReadPara(ChildEl(el, 'style:paragraph-properties'));
     if HasAttr(el, 'style:list-style-name') then
@@ -1843,6 +1848,8 @@ var
       d.Arrange := inf.Arrange;
       d.BodyIndex := inf.BodyIndex;
       d.BodySeparator := inf.BodySeparator;
+      d.TextBefore := inf.TextBefore;
+      d.TextAfter := inf.TextAfter;
       d.Extra := inf.Extra;
       Doc.DefineStyle(d);
     end;
