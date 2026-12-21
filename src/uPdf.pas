@@ -37,7 +37,7 @@ type
 
 implementation
 
-uses StrUtils, fppdf, fpttf, FPImage, FPReadPNG, FPReadJPEG;
+uses StrUtils, uFontSubst, fppdf, fpttf, FPImage, FPReadPNG, FPReadJPEG;
 
 const
   PxToPt = 0.75;          { layout pixels are 1/96 inch, PDF points are 1/72 inch }
@@ -102,6 +102,7 @@ var
   key: string;
   i, k: Integer;
   fam: string;
+  subs: TFontNames;
 begin
   key := Format('%s|%d|%d', [Name, Ord(Bold), Ord(Italic)]);
   k := FItems.IndexOf(key);
@@ -109,6 +110,15 @@ begin
   EnsureFontCache;
   Result := gTTFontCache.Find(Name, Bold, Italic);
   if Result = nil then Result := gTTFontCache.Find(Name, False, False);     { the style is not installed }
+  { the free font that stands in for a Microsoft (or other) one that is missing: same metrics, same line breaks }
+  subs := SubstituteFonts(Name);
+  i := 0;
+  while (Result = nil) and (i <= High(subs)) do
+  begin
+    Result := gTTFontCache.Find(subs[i], Bold, Italic);
+    if Result = nil then Result := gTTFontCache.Find(subs[i], False, False);
+    Inc(i);
+  end;
   i := 0;
   while (Result = nil) and (i <= High(Fallbacks)) do
   begin
